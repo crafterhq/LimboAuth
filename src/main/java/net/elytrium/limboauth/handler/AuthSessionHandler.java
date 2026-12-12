@@ -391,6 +391,10 @@ public class AuthSessionHandler implements LimboSessionHandler {
                   this.sendMessage(true);
                 }
               } else {
+                // Rate limits and backend/transport errors are not wrong passwords: no attempt or brute-force count
+                if (this.notifyNotCredentialFailure(response)) {
+                  return;
+                }
                 // Authentication failed
                 if (--this.attempts != 0) {
                   String msg = response.getMessage();
@@ -461,7 +465,7 @@ public class AuthSessionHandler implements LimboSessionHandler {
                   this.totpState = false;
                   this.proxyPlayer.sendMessage(msg(Messages.IMP.CRAFTER.TWO_FACTOR_SUCCESS));
                   this.finishLogin();
-                } else {
+                } else if (!this.notifyNotCredentialFailure(res)) {
                   this.proxyPlayer.sendMessage(msg(Messages.IMP.CRAFTER.TWO_FACTOR_INVALID_CODE));
                   this.checkBruteforceAttempts();
                 }
@@ -527,7 +531,7 @@ public class AuthSessionHandler implements LimboSessionHandler {
                   this.crafterState = CrafterAuthState.NONE;
                   this.proxyPlayer.sendMessage(msg(Messages.IMP.CRAFTER.EMAIL_VERIFY_SUCCESS));
                   this.finishLogin();
-                } else {
+                } else if (!this.notifyNotCredentialFailure(res)) {
                   this.proxyPlayer.sendMessage(msg(Messages.IMP.CRAFTER.EMAIL_VERIFY_INVALID_CODE));
                   this.checkBruteforceAttempts();
                 }
@@ -606,6 +610,25 @@ public class AuthSessionHandler implements LimboSessionHandler {
         this.finishAuth();
       }
     }
+  }
+
+  /**
+   * Tells the player about a failure that is not a verdict on the credentials (rate limit, backend or transport
+   * error), so the caller does not count it as a wrong password.
+   *
+   * @return true if the failure was handled here
+   */
+  private boolean notifyNotCredentialFailure(CrafterResponse response) {
+    if (response.isRateLimited()) {
+      long minutes = Math.max(1, (response.getRetryAfterSeconds() + 59) / 60);
+      this.proxyPlayer.sendMessage(msg(Messages.IMP.CRAFTER.LOGIN_RATE_LIMITED, minutes));
+      return true;
+    }
+    if (!response.isCredentialsRejected()) {
+      this.proxyPlayer.sendMessage(msg(Messages.IMP.CRAFTER.AUTH_ERROR, response.getMessage()));
+      return true;
+    }
+    return false;
   }
 
   private void checkBruteforceAttempts() {

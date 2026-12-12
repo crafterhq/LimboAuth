@@ -541,6 +541,12 @@ public class Settings extends YamlConfig {
     public String API_URL = "https://api.crafter.net.tr";
     public String LICENSE_KEY = "your-api-key";
     public String API_SECRET = "your-api-secret";
+    @Comment({
+        "CrafterConnect server token (cct_...) of a server of your store. The backend trusts the player IP only from",
+        "requests that carry it; without it every player counts as the proxy's IP. Leave empty to reuse the token of",
+        "CrafterConnect installed on this proxy (plugins/crafter-connect/config.yml)."
+    })
+    public String SERVER_TOKEN = "";
   }
 
   public static class MD5KeySerializer extends ConfigSerializer<byte[], String> {

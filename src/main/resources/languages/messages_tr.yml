@@ -73,6 +73,7 @@ crafter:
   email-verify-invalid-code: "{PRFX} &cGeçersiz veya süresi dolmuş doğrulama kodu!"
   email-verify-error: "{PRFX} &cE-posta doğrulama hatası: &e{0}"
   auth-error: "{PRFX} &cKimlik doğrulama hatası: &e{0}"
+  login-rate-limited: "{PRFX} &cÇok fazla giriş denemesi. &e{0} &cdakika sonra tekrar dene."
   reminder-2fa: "§eLütfen 2FA kodunuzu giriniz: §6/2fa <kod>"
   reminder-email-input: "§eLütfen geçerli e-posta adresinizi giriniz: §6/email <adres>"
   reminder-email-code: "§eLütfen e-posta doğrulama kodunuzu giriniz: §6/verify <kod>"

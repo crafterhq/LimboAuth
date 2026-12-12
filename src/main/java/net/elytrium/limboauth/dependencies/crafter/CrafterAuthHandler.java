@@ -17,7 +17,10 @@
 
 package net.elytrium.limboauth.dependencies.crafter;
 
+import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import net.elytrium.limboauth.dependencies.crafter.model.CrafterResponse;
 import net.elytrium.limboauth.model.RegisteredPlayer;
 import org.slf4j.Logger;
@@ -28,6 +31,13 @@ import org.slf4j.Logger;
 public class CrafterAuthHandler {
   private final CrafterAPIClient apiClient;
   private final Logger logger;
+
+  /** Distinct players seen per IP in the current window, to spot a proxy that hides player IPs */
+  private static final int SHARED_IP_PLAYERS = 5;
+  private static final long SHARED_IP_WINDOW_MILLIS = 10 * 60 * 1000L;
+  private static final long SHARED_IP_WARN_EVERY_MILLIS = 60 * 60 * 1000L;
+  private final Map<String, Map<String, Long>> playersByIp = new ConcurrentHashMap<>();
+  private volatile long lastSharedIpWarning;
 
   public CrafterAuthHandler(CrafterAPIClient apiClient, Logger logger) {
     this.apiClient = apiClient;
@@ -91,6 +101,7 @@ public class CrafterAuthHandler {
       return CompletableFuture.completedFuture(new CrafterResponse(false, "Crafter CMS API not initialized"));
     }
 
+    this.noteSignInIp(username, ipAddress);
     return this.apiClient.signIn(username, password, ipAddress)
         .thenApply(response -> {
           if (response.isSuccess()) {
@@ -255,5 +266,27 @@ public class CrafterAuthHandler {
    */
   public boolean isReady() {
     return this.apiClient != null && this.apiClient.isInitialized();
+  }
+
+  /**
+   * Warns (at most hourly) when many different players sign in from one IP: the proxy most likely sits behind DDoS
+   * protection without the PROXY protocol, so Crafter cannot tell players apart and its per-IP limits hit everyone.
+   */
+  private void noteSignInIp(String username, String ipAddress) {
+    if (ipAddress == null || username == null) {
+      return;
+    }
+    long now = System.currentTimeMillis();
+    Map<String, Long> players = this.playersByIp.computeIfAbsent(ipAddress, ip -> new ConcurrentHashMap<>());
+    players.put(username.toLowerCase(Locale.ROOT), now);
+    players.values().removeIf(seen -> seen + SHARED_IP_WINDOW_MILLIS < now);
+    this.playersByIp.values().removeIf(Map::isEmpty);
+    if (players.size() >= SHARED_IP_PLAYERS && now - this.lastSharedIpWarning > SHARED_IP_WARN_EVERY_MILLIS) {
+      this.lastSharedIpWarning = now;
+      this.logger.warn("{} different players signed in from {} in 10 minutes. If the proxy is behind DDoS protection "
+          + "(TCPShield, NeoProtect, ...), enable haproxy-protocol in velocity.toml and the PROXY protocol on the "
+          + "protection, otherwise Crafter's per-IP sign-in limits apply to all of them together.",
+          players.size(), ipAddress);
+    }
   }
 }

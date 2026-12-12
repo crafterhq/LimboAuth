@@ -8,11 +8,32 @@
 [![Proxy Stats](https://img.shields.io/bstats/servers/13700?logo=minecraft&label=Servers)](https://bstats.org/plugin/velocity/LimboAuth/13700)
 [![Proxy Stats](https://img.shields.io/bstats/players/13700?logo=minecraft&label=Players)](https://bstats.org/plugin/velocity/LimboAuth/13700)
 
-Auth System built in virtual server (Limbo). \
-[Описание и обсуждение на русском языке (spigotmc.ru)](https://spigotmc.ru/resources/limboapi-limboauth-limbofilter-virtualnye-servera-dlja-velocity.715/) \
-[Описание и обсуждение на русском языке (rubukkit.org)](http://rubukkit.org/threads/limboapi-limboauth-limbofilter-virtualnye-servera-dlja-velocity.177904/)
+Auth System built in virtual server (Limbo), with Crafter store accounts.
 
-Test server: [``ely.su``](https://hotmc.ru/minecraft-server-203216)
+This is Crafter's fork of [Elytrium LimboAuth](https://github.com/Elytrium/LimboAuth) (AGPL-3.0). Players sign in
+with their Crafter store account; sign-in, registration, 2FA and email verification go through the Crafter API.
+
+## Crafter setup
+
+In `plugins/limboauth/config.yml`, under `database`:
+
+```yaml
+storage-type: CRAFTER
+api-url: "https://api.crafter.net.tr"
+license-key: "<your store license key>"
+server-token: ""   # CrafterConnect server token (cct_...)
+```
+
+- **server-token** lets Crafter see each player's real IP, so the sign-in limits apply per player. Without it every
+  player counts as the proxy's IP and one player's wrong passwords can lock sign-ins for everyone. Install
+  CrafterConnect on the same proxy and connect it to the store (`/crafter connect <code>` with the code from the
+  store panel's Servers page); leave `server-token` empty and LimboAuth reuses CrafterConnect's token
+  (`plugins/crafter-connect/config.yml`).
+- **DDoS protection (TCPShield, NeoProtect, ...):** enable `haproxy-protocol = true` in `velocity.toml` and the PROXY
+  protocol on the protection. Otherwise Velocity sees the protection's IP for every player; the plugin warns in the
+  console when many players sign in from one IP.
+- A player who is rate-limited by Crafter sees the wait time; rate limits and connection errors never count as wrong
+  passwords.
 
 ## See also
 
