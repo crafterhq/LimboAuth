@@ -44,6 +44,7 @@ public class CrafterAPIClient {
   private final String apiUrl;
   private final String licenseKey;
   private final String secretKey;
+  private final String serverToken;
   private final Gson gson;
   private final Logger logger;
 
@@ -61,6 +62,7 @@ public class CrafterAPIClient {
     this.apiUrl = settings.DATABASE.API_URL;
     this.licenseKey = settings.DATABASE.LICENSE_KEY;
     this.secretKey = settings.DATABASE.API_SECRET;
+    this.serverToken = CrafterServerToken.resolve(settings.DATABASE.SERVER_TOKEN, logger);
     this.gson = new Gson();
     this.logger = logger;
   }
@@ -209,6 +211,11 @@ public class CrafterAPIClient {
         .header("Content-Type", "application/json")
         .header("User-Agent", USER_AGENT)
         .header("X-API-Secret", this.secretKey);
+
+    // The backend trusts the player IP below only from a request with this store's server token
+    if (this.serverToken != null) {
+      builder.header("x-crafter-server-token", this.serverToken);
+    }
 
     String clientIp = normalizeIp(ipAddress);
     if (clientIp != null && !clientIp.isEmpty()) {
@@ -650,8 +657,15 @@ public class CrafterAPIClient {
       } else {
         String errorMessage = "HTTP " + response.statusCode();
         String errorCode = null;
+        long retryAfter = response.headers().firstValueAsLong("Retry-After").orElse(0L);
         try {
           JsonObject jsonResponse = JsonParser.parseString(response.body()).getAsJsonObject();
+          if (jsonResponse.has("details") && jsonResponse.get("details").isJsonObject()) {
+            JsonObject details = jsonResponse.getAsJsonObject("details");
+            if (details.has("retryAfter") && details.get("retryAfter").isJsonPrimitive()) {
+              retryAfter = details.get("retryAfter").getAsLong();
+            }
+          }
           if (jsonResponse.has("message")) {
             if (jsonResponse.get("message").isJsonArray()) {
               errorMessage = jsonResponse.getAsJsonArray("message").get(0).getAsString();
@@ -681,7 +695,7 @@ public class CrafterAPIClient {
             null,
             null,
             errorCode
-        );
+        ).withHttpError(response.statusCode(), retryAfter);
       }
     } catch (Exception e) {
       this.logger.error("Response parsing failed with exception: " + e.getMessage());

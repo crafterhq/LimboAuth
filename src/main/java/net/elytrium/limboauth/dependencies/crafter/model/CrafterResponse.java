@@ -40,6 +40,8 @@ public class CrafterResponse {
   private final String accessToken;
   private final String refreshToken;
   private final String errorCode;
+  private int statusCode;
+  private long retryAfterSeconds;
 
   public CrafterResponse(boolean success, String message) {
     this(success, message, null, false, false, false, null, null, Collections.emptyList(), null, null, null, null);
@@ -77,6 +79,56 @@ public class CrafterResponse {
     this.accessToken = accessToken;
     this.refreshToken = refreshToken;
     this.errorCode = errorCode;
+  }
+
+  /**
+   * Attach the HTTP status of a failed request and the backend's wait hint (Retry-After).
+   *
+   * @param statusCode The HTTP status code (0 when the request never got a response)
+   * @param retryAfterSeconds Seconds to wait before retrying, 0 if unknown
+   * @return this response
+   */
+  public CrafterResponse withHttpError(int statusCode, long retryAfterSeconds) {
+    this.statusCode = statusCode;
+    this.retryAfterSeconds = Math.max(0, retryAfterSeconds);
+    return this;
+  }
+
+  /**
+   * Get the HTTP status of a failed request.
+   *
+   * @return The status code, 0 for transport errors or successful responses
+   */
+  public int getStatusCode() {
+    return this.statusCode;
+  }
+
+  /**
+   * Check if the backend rate-limited or locked the sign-in (HTTP 429).
+   *
+   * @return true if rate-limited
+   */
+  public boolean isRateLimited() {
+    return this.statusCode == 429;
+  }
+
+  /**
+   * Get the backend's wait hint for a rate-limited request.
+   *
+   * @return Seconds to wait, 0 if unknown
+   */
+  public long getRetryAfterSeconds() {
+    return this.retryAfterSeconds;
+  }
+
+  /**
+   * Check if the failure is a verdict on the credentials (wrong password, unknown user, ...). Rate limits, server
+   * errors and transport errors are not, so they must not count towards the brute-force limit.
+   *
+   * @return true if the backend rejected the credentials
+   */
+  public boolean isCredentialsRejected() {
+    return !this.success && this.statusCode >= 400 && this.statusCode < 500 && this.statusCode != 429;
   }
 
   /**

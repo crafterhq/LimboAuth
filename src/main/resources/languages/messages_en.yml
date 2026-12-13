@@ -73,6 +73,7 @@ crafter:
   email-verify-invalid-code: "{PRFX} &cInvalid or expired verification code!"
   email-verify-error: "{PRFX} &cEmail verification error: &e{0}"
   auth-error: "{PRFX} &cAuthentication error: &e{0}"
+  login-rate-limited: "{PRFX} &cToo many sign-in attempts. Try again in &e{0} &cminute(s)."
   reminder-2fa: "§ePlease enter your 2FA code: §6/2fa <code>"
   reminder-email-input: "§ePlease enter a valid email address: §6/email <address>"
   reminder-email-code: "§ePlease enter your email verification code: §6/verify <code>"

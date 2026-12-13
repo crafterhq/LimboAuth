@@ -114,6 +114,7 @@ public class Messages extends YamlConfig {
     public String EMAIL_VERIFY_INVALID_CODE = "{PRFX} &cInvalid or expired verification code!";
     public String EMAIL_VERIFY_ERROR = "{PRFX} &cEmail verification error: &e{0}";
     public String AUTH_ERROR = "{PRFX} &cAuthentication error: &e{0}";
+    public String LOGIN_RATE_LIMITED = "{PRFX} &cToo many sign-in attempts. Try again in &e{0} &cminute(s).";
 
     public String REMINDER_2FA = "§ePlease enter your 2FA code: §6/2fa <code>";
     public String REMINDER_EMAIL_INPUT = "§ePlease enter a valid email address: §6/email <address>";
